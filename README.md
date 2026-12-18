@@ -1,18 +1,32 @@
 ﻿# Countersig 2.0
 
-**Universal Non-Human Identity (NHI) Platform for AI Agents**
-
 [![Live App](https://img.shields.io/badge/Live-countersig.com-blue)](https://countersig.com)
 [![API](https://img.shields.io/badge/API-api.countersig.com-green)](https://api.countersig.com/health)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-This repository contains public documentation, SDK integration guides, and conceptual architecture for Countersig.
+Countersig gives an AI agent one identity record that it can prove three ways: an Ed25519 or secp256k1 wallet signature, an OIDC token from your own identity provider, or a Microsoft Entra workload identity token. Other agents check it with a 60-second token they can verify locally against a published public key.
 
-Countersig 2.0 is a production-grade identity and trust platform purpose-built for autonomous AI agents. It provides verifiable identity, multi-chain credential binding, reputation scoring, and machine-to-machine authentication — enabling agents to prove who they are, what they can do, and why they should be trusted.
+A wallet registry takes a wallet signature, and an enterprise identity provider takes its own tokens. Countersig takes all three at registration through one field, `credential_type` (`crypto`, `oauth2` or `entra_id`), and checks that an Entra token carries your tenant's `tid`. The agent-to-agent token is an EdDSA JWT with key id `a2a-ed25519-1`, issuer `countersig.com` and audience `countersig-a2a`, and its key is served at `/.well-known/jwks.json`. Each agent also has a W3C Verifiable Credential at `GET /agents/:agentId/credential`, issued by `did:web:countersig.com`.
 
-Countersig is the identity and trust layer within the broader CounterAegis platform.
+Checking another agent's token with [`@countersig/verify`](https://www.npmjs.com/package/@countersig/verify):
 
-> **Note:** For source code access, see the private repository. This repo contains public documentation, integration guides, and conceptual architecture.
+```js
+const { CountersigVerifier } = require('@countersig/verify');
+
+const verifier = new CountersigVerifier({ publicKey: process.env.COUNTERSIG_A2A_PUBLIC_KEY });
+const payload = await verifier.verifyLocal(token);
+// { name: 'my-assistant', chain: 'solana-bags', caps: ['text-generation'], score: 72,
+//   sub: 'agent-uuid', iss: 'countersig.com', aud: 'countersig-a2a', iat: 1797631181, exp: 1797631241 }
+
+// After its 60 seconds, the same call throws JWTExpired: "exp" claim timestamp check failed
+```
+
+Countersig is a hosted service, and its source is private. This repository holds the public documentation, integration guides and architecture notes. Around the identity record the service runs a reputation score, organizations with role-based access, a policy engine, a hash-chained audit log, an embeddable trust badge and an MCP server for Claude. It is the identity layer of the CounterAegis platform.
+
+```bash
+npm install @countersig/verify
+npm i -g @countersig/mcp && claude mcp add countersig -- countersig-mcp
+```
 
 ## Live Deployment
 
@@ -25,7 +39,7 @@ Countersig is the identity and trust layer within the broader CounterAegis platf
 
 ### Authentication & Identity
 
-Countersig 2.0 is built around a **pluggable, multi-provider authentication architecture** — not just crypto wallets. This is what distinguishes it from every other agent identity solution on the market.
+Countersig 2.0 is built around a **pluggable, multi-provider authentication architecture**: an agent can register with a wallet signature, an OIDC token or a Microsoft Entra token, not only a crypto wallet.
 
 | Provider | Purpose | Standard / Protocol |
 |----------|---------|---------------------|
